@@ -39,7 +39,7 @@ constexpr long FREQUENCIA_LORA = 915500000L;
 constexpr unsigned long INTERVALO_MS = 20000UL;
 
 // Identificador único do balão
-constexpr char ID_BALAO[] = "1";
+constexpr char ID_BALAO[] = "1";  // INSERIR SE TIVER MAIS DO QUE UM BALÃO
 
 // true  = dados simulados
 // false = sensores reais
