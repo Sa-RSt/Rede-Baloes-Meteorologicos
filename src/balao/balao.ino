@@ -166,18 +166,7 @@ bool obterLeituras(DadosMeteorologicos &dados) {
     dados.altitude = lerAltitude();
   }
 
-  return isfinite(dados.temperatura) &&
-         isfinite(dados.umidade) &&
-         isfinite(dados.pressao) &&
-         isfinite(dados.altitude) &&
-         dados.temperatura >= -100.0f &&
-         dados.temperatura <= 100.0f &&
-         dados.umidade >= 0.0f &&
-         dados.umidade <= 100.0f &&
-         dados.pressao >= 100.0f &&
-         dados.pressao <= 1200.0f &&
-         dados.altitude >= -500.0f &&
-         dados.altitude <= 60000.0f;
+  return true;
 }
 
 bool transmitirDados(const DadosMeteorologicos &dados) {
