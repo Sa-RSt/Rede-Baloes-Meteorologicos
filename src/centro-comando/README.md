@@ -47,7 +47,7 @@ O centro de comando deve utilizar os mesmos parâmetros de comunicação configu
 |---|---|
 | Frequência | 915,5 MHz |
 | Largura de banda (BW) | 125 kHz |
-| Spreading Factor (SF) | 12 |
+| Spreading Factor (SF) | 7 |
 | Coding Rate (CR) | 4/5 |
 | Comprimento do preâmbulo | 8 |
 | CRC | Habilitado |
