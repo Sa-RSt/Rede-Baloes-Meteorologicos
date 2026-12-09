@@ -6,46 +6,30 @@
 #include <string.h>
 #include <MQTTClient.h>
 #include <ArduinoJson.h>
-#include "LoRaWan_APP.h"
 
 // CONFIGURAÇÕES DO WIFI
-const char* WIFI_SSID = "INSERIR NOME DA REDE WIFI";
-const char* WIFI_SENHA = "INSERIR SENHA DA REDE WIFI";
+const char* WIFI_SSID = "Bo dia";
+const char* WIFI_SENHA = "euth1347";
 
-const char MQTT_BROKER_ADRRESS[] = "INSERIR ENDEREÇO IP OU DOMÍNIO DO BROKER MQTT";
+const char MQTT_BROKER_ADRRESS[] = "10.99.127.209";
 const int MQTT_BROKER_PORT = 1883;
-const char MQTT_CLIENT_ID[] = "CENTRO-COMANDO-esp32-001";  // INSERIR SE TIVER MAIS DO QUE UM CENTRO DE COMANDO
+const char MQTT_CLIENT_ID[] = "CENTRO-COMANDO-esp32-001";
 const char MQTT_USERNAME[] = "";
 const char MQTT_PASSWORD[] = ""; 
 const char MQTT_TOPIC[] = "sensores";
 
 // Intervalo de verificação do Wi-Fi
 constexpr unsigned long INTERVALO_WIFI_MS = 10000UL;
-constexpr unsigned long INTERVALO_MQTT_MS = 5000UL;
 
-// 3. CONFIGURACOES LORA - HELTEC
+// 3. CONFIGURAÇÕES DO LORA
+constexpr int PIN_SCK  = 18;
+constexpr int PIN_MISO = 19;
+constexpr int PIN_MOSI = 23;
+constexpr int PIN_NSS  = 5;
+constexpr int PIN_RST  = 14;
+constexpr int PIN_DIO0 = 26;
 
 constexpr long FREQUENCIA_LORA = 915500000L;
-
-#define LORA_BANDWIDTH              0
-#define LORA_SPREADING_FACTOR       7
-#define LORA_CODINGRATE             1
-#define LORA_PREAMBLE_LENGTH        8
-#define LORA_SYMBOL_TIMEOUT         0
-#define LORA_FIX_LENGTH_PAYLOAD_ON  false
-#define LORA_IQ_INVERSION_ON        false
-
-constexpr size_t BUFFER_LORA = 128;
-
-char pacoteRecebido[BUFFER_LORA];
-
-bool pacotePendenteLoRa = false;
-bool loraOcioso = true;
-
-int16_t rssiRecebido = 0;
-int8_t snrRecebido = 0;
-
-static RadioEvents_t radioEvents;
 
 // 4. ESTRUTURA DOS DADOS METEOROLÓGICOS
 struct DadosMeteorologicos {
@@ -57,6 +41,7 @@ struct DadosMeteorologicos {
   float umidade;
   float pressao;
   float altitude;
+  float bateria;
 
   int rssi;
   float snr;
@@ -71,7 +56,6 @@ bool wifiConectadoAnteriormente = false;
 
 unsigned long ultimaTentativaNuvem = 0;
 unsigned long ultimaTentativaWiFi = 0;
-unsigned long ultimaTentativaMQTT = 0;
 
 WiFiClient cliente;
 MQTTClient mqtt = MQTTClient(256);
@@ -121,63 +105,76 @@ void verificarWiFi() {
 }
 
 void conectarMQTT() {
-  if (WiFi.status() != WL_CONNECTED || mqtt.connected()) {
-    return;
-  }
-
-  unsigned long agora = millis();
-  if (agora - ultimaTentativaMQTT < INTERVALO_MQTT_MS) {
-    return;
-  }
-  ultimaTentativaMQTT = agora;
+  mqtt.begin(MQTT_BROKER_ADRRESS, MQTT_BROKER_PORT, cliente);
 
   Serial.print("[MQTT] Conectando");
-  if (mqtt.connect(MQTT_CLIENT_ID, MQTT_USERNAME, MQTT_PASSWORD)) {
-    Serial.println(" conectado!");
-  } else {
-    Serial.println(" falhou; nova tentativa em alguns segundos.");
+
+  while (!mqtt.connect(MQTT_CLIENT_ID, MQTT_USERNAME, MQTT_PASSWORD)) {
+    Serial.print(".");
+    delay(100);
+  }
+  Serial.println();
+
+  if (!mqtt.connected()) {
+    Serial.println("[MQTT] Timeout!");
+    return;
   }
 }
 
 // 7. INTERPRETAÇÃO DOS DADOS RECEBIDOS
 // Formato esperado:
-// ID,seq,temperatura,umidade,pressao,altitude
+// ID,seq,temperatura,umidade,pressao,altitude,bateria
 bool interpretarPacote(
   const String& pacote,
   DadosMeteorologicos& dados
 ) {
-  int fim = 0;
+  char caractereExtra;
 
   int campos = sscanf(
     pacote.c_str(),
-    "%15[^,],%lu,%f,%f,%f,%f %n",
+    "%15[^,],%lu,%f,%f,%f,%f,%f%c",
+
     dados.id,
     &dados.sequencia,
     &dados.temperatura,
     &dados.umidade,
     &dados.pressao,
     &dados.altitude,
-    &fim
+    &dados.bateria,
+    &caractereExtra
   );
 
-  if (campos != 6 ||
-      fim == 0 ||
-      pacote.c_str()[fim] != '\0') {
+  // Exige exatamente 7 campos + caractere extra
+  if (campos != 8) {
     return false;
   }
 
-  return isfinite(dados.temperatura) &&
-         isfinite(dados.umidade) &&
-         isfinite(dados.pressao) &&
-         isfinite(dados.altitude) &&
-         dados.temperatura >= -100.0f &&
-         dados.temperatura <= 100.0f &&
-         dados.umidade >= 0.0f &&
-         dados.umidade <= 100.0f &&
-         dados.pressao >= 100.0f &&
-         dados.pressao <= 1200.0f &&
-         dados.altitude >= -500.0f &&
-         dados.altitude <= 60000.0f;
+  // Verifica valores inválidos
+  if (!isfinite(dados.temperatura) ||
+      !isfinite(dados.umidade) ||
+      !isfinite(dados.pressao) ||
+      !isfinite(dados.altitude) ||
+      !isfinite(dados.bateria)) {
+
+    return false;
+  }
+
+  // Limites básicos de consistência
+  if (dados.temperatura < -100.0f ||
+      dados.temperatura > 100.0f ||
+      dados.umidade < 0.0f ||
+      dados.umidade > 100.0f ||
+      dados.pressao < 100.0f ||
+      dados.pressao > 1200.0f ||
+      dados.altitude < -500.0f ||
+      dados.altitude > 60000.0f ||
+      dados.bateria < 0.0f ||
+      dados.bateria > 5.0f) {
+
+    return false;
+  }
+
+  return true;
 }
 
 // 8. EXIBIÇÃO DOS DADOS
@@ -218,6 +215,11 @@ void mostrarDados(const DadosMeteorologicos& dados) {
   );
 
   Serial.printf(
+    "Bateria: %.2f V\n",
+    dados.bateria
+  );
+
+  Serial.printf(
     "RSSI: %d dBm\n",
     dados.rssi
   );
@@ -232,29 +234,51 @@ void mostrarDados(const DadosMeteorologicos& dados) {
 
 // 9. RECEPÇÃO VIA LORA
 void receberDadosLoRa() {
-  if (!pacotePendenteLoRa) {
+/*
+  int tamanhoPacote = LoRa.parsePacket();
+
+  if (tamanhoPacote == 0) {
     return;
   }
 
-  pacotePendenteLoRa = false;
+  // Limita o tamanho aceito
+  if (tamanhoPacote > 120) {
 
-  String pacote = String(pacoteRecebido);
+    while (LoRa.available()) {
+      LoRa.read();
+    }
 
+    Serial.println("[LoRa] Pacote muito grande.");
+    return;
+  }
+
+  String pacote;
+  pacote.reserve(121);
+
+  while (LoRa.available()) {
+    pacote += (char)LoRa.read();
+  }
+*/
+  String pacote = "1,1,27.67,69.420,300.33,11.11,4.76\n";
   Serial.print("[LoRa] Recebido: ");
   Serial.println(pacote);
 
   DadosMeteorologicos dados = {};
 
   if (!interpretarPacote(pacote, dados)) {
+
     Serial.println("[ERRO] Pacote invalido.");
     return;
   }
 
-  dados.rssi = rssiRecebido;
-  dados.snr = snrRecebido;
+  // Qualidade do sinal recebido
+  dados.rssi = -1;  // TODO
+  dados.snr = 1;  // TODO
 
   mostrarDados(dados);
 
+  // Guarda a leitura para envio na nuvem.
+  // Se houver outra pendente, a nova substitui a antiga.
   if (leituraPendente) {
     Serial.println(
       "[INFO] Leitura pendente substituida."
@@ -265,16 +289,11 @@ void receberDadosLoRa() {
   leituraPendente = true;
 }
 
-// 10. PUBLICAÇÃO DOS DADOS NO BROKER MQTT
+// 10. ENVIO PARA O THINGSPEAK
 bool enviarParaNuvem(const DadosMeteorologicos& dados) {
   if (WiFi.status() != WL_CONNECTED) {
 
-    Serial.println("[MQTT] Wi-Fi indisponivel.");
-    return false;
-  }
-
-  if (!mqtt.connected()) {
-    Serial.println("[MQTT] Broker desconectado.");
+    Serial.println("[Nuvem] Wi-Fi indisponivel.");
     return false;
   }
 
@@ -291,16 +310,16 @@ bool enviarParaNuvem(const DadosMeteorologicos& dados) {
   message["sensores"][3]["nome"] = "Altitude";
   message["sensores"][3]["leitura"] = dados.altitude;
   message["sensores"][3]["balao"] = dados.id;
+  message["sensores"][4]["nome"] = "Bateria";
+  message["sensores"][4]["leitura"] = dados.bateria;
+  message["sensores"][4]["balao"] = dados.id;
   char messageBuffer[1024];
   serializeJson(message, messageBuffer);
 
-  if (!mqtt.publish(MQTT_TOPIC, messageBuffer)) {
-    Serial.println("[MQTT] Falha ao publicar a mensagem.");
-    return false;
-  }
+  mqtt.publish(MQTT_TOPIC, messageBuffer);
 
-  Serial.println("[MQTT] Mensagem publicada:");
-  Serial.print("- topico: ");
+  Serial.println("ESP32 - sent to MQTT:");
+  Serial.print("- topic: ");
   Serial.println(MQTT_TOPIC);
   Serial.print("- payload:");
   Serial.println(messageBuffer);
@@ -335,76 +354,6 @@ void processarEnvioNuvem() {
   }
 }
 
-void OnRxDone(
-  uint8_t *payload,
-  uint16_t size,
-  int16_t rssi,
-  int8_t snr
-) {
-  Radio.Sleep();
-  loraOcioso = true;
-
-  if (size == 0 || size >= BUFFER_LORA) {
-    Serial.println("[LoRa] Tamanho de pacote invalido.");
-    return;
-  }
-
-  if (pacotePendenteLoRa) {
-    Serial.println("[LoRa] Pacote anterior ainda pendente.");
-    return;
-  }
-
-  memcpy(pacoteRecebido, payload, size);
-  pacoteRecebido[size] = '\0';
-
-  rssiRecebido = rssi;
-  snrRecebido = snr;
-
-  pacotePendenteLoRa = true;
-}
-
-void OnRxTimeout() {
-  Radio.Sleep();
-  loraOcioso = true;
-}
-
-void OnRxError() {
-  Radio.Sleep();
-  loraOcioso = true;
-
-  Serial.println("[LoRa] Erro na recepcao.");
-}
-
-void iniciarLoRa() {
-  Mcu.begin(HELTEC_BOARD, SLOW_CLK_TPYE);
-
-  radioEvents.RxDone = OnRxDone;
-  radioEvents.RxTimeout = OnRxTimeout;
-  radioEvents.RxError = OnRxError;
-
-  Radio.Init(&radioEvents);
-  Radio.SetChannel(FREQUENCIA_LORA);
-
-  Radio.SetRxConfig(
-    MODEM_LORA,
-    LORA_BANDWIDTH,
-    LORA_SPREADING_FACTOR,
-    LORA_CODINGRATE,
-    0,
-    LORA_PREAMBLE_LENGTH,
-    LORA_SYMBOL_TIMEOUT,
-    LORA_FIX_LENGTH_PAYLOAD_ON,
-    0,
-    true,
-    0,
-    0,
-    LORA_IQ_INVERSION_ON,
-    true
-  );
-
-  Serial.println("[LoRa] Receptor inicializado.");
-}
-
 void setup() {
   Serial.begin(115200);
   delay(300);
@@ -414,9 +363,12 @@ void setup() {
   Serial.println(" CENTRAL METEOROLOGICA - ESP32");
   Serial.println("================================");
 
-  iniciarLoRa();
+    // TODO iniciarLoRa();
   iniciarWiFi();
-  mqtt.begin(MQTT_BROKER_ADRRESS, MQTT_BROKER_PORT, cliente);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
   conectarMQTT();
 
   Serial.println("[Sistema] Central inicializada.");
@@ -424,21 +376,17 @@ void setup() {
 }
 
 void loop() {
-  Radio.IrqProcess();
-
-  receberDadosLoRa();
-
-  if (loraOcioso) {
-    loraOcioso = false;
-    Radio.Rx(0);
+  mqtt.loop();
+  // Mantem a conexao Wi-Fi
+  verificarWiFi();
+  if (!mqtt.connected()) {
+    conectarMQTT();
   }
 
-  verificarWiFi();
+  // Recebe e interpreta mensagens LoRa
+  receberDadosLoRa();
 
-  conectarMQTT();
-
-  mqtt.loop();
-
+  // Envia leituras pendentes para a nuvem
   processarEnvioNuvem();
 
   delay(10);
