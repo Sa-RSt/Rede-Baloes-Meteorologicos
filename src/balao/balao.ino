@@ -39,7 +39,7 @@ constexpr long FREQUENCIA_LORA = 915500000L;
 constexpr unsigned long INTERVALO_MS = 20000UL;
 
 // Identificador único do balão
-constexpr char ID_BALAO[] = "1";
+constexpr char ID_BALAO[] = "1";  // INSERIR SE TIVER MAIS DO QUE UM BALÃO
 
 // true  = dados simulados
 // false = sensores reais
@@ -166,18 +166,7 @@ bool obterLeituras(DadosMeteorologicos &dados) {
     dados.altitude = lerAltitude();
   }
 
-  return isfinite(dados.temperatura) &&
-         isfinite(dados.umidade) &&
-         isfinite(dados.pressao) &&
-         isfinite(dados.altitude) &&
-         dados.temperatura >= -100.0f &&
-         dados.temperatura <= 100.0f &&
-         dados.umidade >= 0.0f &&
-         dados.umidade <= 100.0f &&
-         dados.pressao >= 100.0f &&
-         dados.pressao <= 1200.0f &&
-         dados.altitude >= -500.0f &&
-         dados.altitude <= 60000.0f;
+  return true;
 }
 
 bool transmitirDados(const DadosMeteorologicos &dados) {

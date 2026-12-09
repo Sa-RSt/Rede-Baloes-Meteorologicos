@@ -9,12 +9,12 @@
 #include "LoRaWan_APP.h"
 
 // CONFIGURAÇÕES DO WIFI
-const char* WIFI_SSID = "Bo dia";
-const char* WIFI_SENHA = "euth1347";
+const char* WIFI_SSID = "INSERIR NOME DA REDE WIFI";
+const char* WIFI_SENHA = "INSERIR SENHA DA REDE WIFI";
 
-const char MQTT_BROKER_ADRRESS[] = "10.99.127.209";
+const char MQTT_BROKER_ADRRESS[] = "INSERIR ENDEREÇO IP OU DOMÍNIO DO BROKER MQTT";
 const int MQTT_BROKER_PORT = 1883;
-const char MQTT_CLIENT_ID[] = "CENTRO-COMANDO-esp32-001";
+const char MQTT_CLIENT_ID[] = "CENTRO-COMANDO-esp32-001";  // INSERIR SE TIVER MAIS DO QUE UM CENTRO DE COMANDO
 const char MQTT_USERNAME[] = "";
 const char MQTT_PASSWORD[] = ""; 
 const char MQTT_TOPIC[] = "sensores";
