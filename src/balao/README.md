@@ -20,7 +20,6 @@ Os modelos dos sensores listados correspondem à configuração prevista para o 
 | Umidade relativa | % |
 | Pressão atmosférica | hPa |
 | Altitude estimada | m |
-| Tensão da bateria | V |
 
 A altitude pode ser estimada a partir da pressão atmosférica, enquanto a tensão da bateria pode ser obtida por meio de uma entrada analógica com circuito de medição adequado.
 
@@ -33,7 +32,7 @@ Antes de compilar e gravar o código `balao.ino`, configure a constante `ID_BALA
 Exemplo:
 
 ```cpp
-constexpr char ID_BALAO[] = "BALAO01";
+constexpr char ID_BALAO[] = "1";
 ```
 
 Cada balão deve possuir um identificador único, permitindo que o centro de comando identifique a origem das leituras recebidas.
@@ -53,7 +52,7 @@ Por padrão, o intervalo é de 20 segundos.
 O firmware permite utilizar dados simulados para testar a comunicação sem a necessidade de sensores físicos.
 
 ```cpp
-constexpr bool MODO_SIMULACAO = true;
+constexpr bool MODO_SIMULACAO = false;
 ```
 
 - `true`: utiliza dados simulados;
@@ -69,7 +68,7 @@ Os parâmetros de comunicação devem ser compatíveis com os utilizados pelo ce
 |---|---|
 | Frequência | 915,5 MHz |
 | Largura de banda (BW) | 125 kHz |
-| Spreading Factor (SF) | 9 |
+| Spreading Factor (SF) | 7 |
 | Coding Rate (CR) | 4/5 |
 | Sync Word | `0x12` |
 | Potência de transmissão | 10 dBm |
@@ -88,7 +87,7 @@ ID,sequencia,temperatura,umidade,pressao,altitude,bateria
 Exemplo:
 
 ```text
-BALAO01,0,25.30,65.40,1013.25,100.00,4.10
+01,0,25.30,65.40,1013.25,100.00,4.10
 ```
 
 O número de sequência é incrementado após cada transmissão bem-sucedida.
