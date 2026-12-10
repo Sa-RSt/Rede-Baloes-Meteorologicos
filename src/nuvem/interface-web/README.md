@@ -1,20 +1,21 @@
 # interface-web
 
-Flask + SQLAlchemy web interface for the meteorological balloon network. It
-reads the `Baloes` and `Leituras` tables from `sqlite.db` and exposes one table
-page per balloon/sensor pair:
+Interface web Flask + SQLAlchemy para a rede de balões meteorológicos. Ela lê
+as tabelas `Baloes` e `Leituras` de `sqlite.db` e expõe uma página de tabela
+por par balão/sensor:
 
 ```
-/                     # all balloons, shown as responsive cards
-/<balao_id>           # all sensor types of one balloon, shown as cards
-/<balao_id>/<sensor>  # readings of one sensor, ordered by data_hora
+/                     # todos os balões, exibidos como cartões responsivos
+/<balao_id>           # todos os tipos de sensor de um balão, exibidos como cartões
+/<balao_id>/<sensor>  # leituras de um sensor, ordenadas por data_hora
 ```
 
-Readings are always ordered by `data_hora` descending (most recent first).
+As leituras são sempre ordenadas por `data_hora` em ordem decrescente (mais
+recentes primeiro).
 
-## Database
+## Banco de dados
 
-The application expects this SQLite schema:
+A aplicação espera este esquema SQLite:
 
 ```sql
 CREATE TABLE IF NOT EXISTS Baloes (
@@ -36,83 +37,86 @@ CREATE INDEX IF NOT EXISTS idx_leituras_balao ON Leituras(balao_id);
 CREATE INDEX IF NOT EXISTS idx_leituras_data ON Leituras(data_hora);
 ```
 
-By default the database file is `sqlite.db` next to `pyproject.toml`. Set
-`DATABASE_URL` to use a different database, for example:
+Por padrão, o arquivo do banco de dados é `sqlite.db` ao lado de
+`pyproject.toml`. Defina `DATABASE_URL` para usar um banco de dados diferente,
+por exemplo:
 
 ```sh
 DATABASE_URL=sqlite:////absolute/path/to/sqlite.db uv run interface-web
 ```
 
-If the file or the tables do not exist, they are created automatically on
-startup. They can also be created explicitly with:
+Se o arquivo ou as tabelas não existirem, eles são criados automaticamente na
+inicialização. Também podem ser criados explicitamente com:
 
 ```sh
 uv run flask --app interface_web init-db
 ```
 
-## Generating random test data
+## Gerando dados de teste aleatórios
 
-The `seed-db` script creates a new database populated with random balloons and
-readings for every sensor type. By default it writes `sqlite.db` next to
-`pyproject.toml`:
+O script `seed-db` cria um novo banco de dados populado com balões e leituras
+aleatórios para cada tipo de sensor. Por padrão, ele grava `sqlite.db` ao lado
+de `pyproject.toml`:
 
 ```sh
 uv run seed-db --force
 ```
 
-Options:
+Opções:
 
 ```text
---database PATH      output SQLite file (default: ./sqlite.db)
---baloes N           number of balloons, IDs 1..N (default: 4)
---readings N         readings per balloon/sensor pair (default: 100)
---days N             time span covered by the readings (default: 7)
---seed N             random seed for reproducible data
---force              overwrite the database if it already exists
+--database PATH      arquivo SQLite de saída (padrão: ./sqlite.db)
+--baloes N           número de balões, IDs 1..N (padrão: 4)
+--readings N         leituras por par balão/sensor (padrão: 100)
+--days N             intervalo de tempo coberto pelas leituras (padrão: 7)
+--seed N             semente aleatória para dados reproduzíveis
+--force              sobrescreve o banco de dados se ele já existir
 ```
 
-`--stations` is accepted as a backward-compatible alias for `--baloes`.
+`--stations` é aceito como alias retrocompatível de `--baloes`.
 
-Example with two balloons and 50 readings per pair:
+Exemplo com dois balões e 50 leituras por par:
 
 ```sh
 uv run seed-db --force --baloes 2 --readings 50 --days 3 --seed 42
 ```
 
-## Running
+## Executando
 
 ```sh
 uv run interface-web
 ```
 
-Then open <http://127.0.0.1:5000/>. The index lists every balloon as a card;
-select a balloon to see its sensor types as cards.
+Depois, abra <http://127.0.0.1:5000/>. A página inicial lista cada balão como
+um cartão; selecione um balão para ver seus tipos de sensor como cartões.
 
-Environment variables:
+Variáveis de ambiente:
 
-- `DATABASE_URL` — SQLAlchemy database URL (default: the local `sqlite.db`).
-- `HOST` — bind address (default: `127.0.0.1`).
-- `PORT` — HTTP port (default: `5000`).
-- `FLASK_DEBUG=1` — enable the Flask debugger.
+- `DATABASE_URL` — URL do banco de dados do SQLAlchemy (padrão: o `sqlite.db` local).
+- `HOST` — endereço de bind (padrão: `127.0.0.1`).
+- `PORT` — porta HTTP (padrão: `5000`).
+- `FLASK_DEBUG=1` — habilita o depurador do Flask.
 
-## UI
+## Interface (UI)
 
-The interface uses Bootstrap 5 and jQuery. The header contains:
+A interface usa Bootstrap 5 e jQuery. O cabeçalho contém:
 
-- a tree menu of every balloon (expandable) with its sensor types as leaves;
-- links from each balloon to its card page;
-- quick links to every sensor type of the balloon currently being viewed.
+- um menu em árvore de todos os balões (expansível) com seus tipos de sensor
+  como folhas;
+- links de cada balão para sua página de cartões;
+- links rápidos para todos os tipos de sensor do balão exibido no momento.
 
-The index page shows every balloon in a responsive row of cards. Each balloon
-page shows that balloon's sensor types in the same card layout. The readings
-table shows the data/hora, leitura, sensor, and balloon for each row.
+A página inicial mostra todos os balões em uma linha responsiva de cartões.
+Cada página de balão mostra os tipos de sensor daquele balão no mesmo layout
+de cartões. A tabela de leituras mostra data/hora, leitura, sensor e balão para
+cada linha.
 
-## Tests
+## Testes
 
 ```sh
 uv run pytest
 ```
 
-The tests use isolated temporary SQLite databases and cover the schema and
-indexes, timestamp ordering, every balloon/sensor page, the tree/shortcut
-navigation, Unicode sensor names, and the 404 pages.
+Os testes usam bancos de dados SQLite temporários e isolados e cobrem o esquema
+e os índices, a ordenação por timestamp, todas as páginas de balão/sensor, a
+navegação em árvore/atalhos, nomes de sensores com Unicode e as páginas 404.
