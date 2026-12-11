@@ -10,8 +10,6 @@ O balão meteorológico é responsável pela coleta de dados ambientais e pelo e
 - Antena LoRa;
 - Bateria ou fonte de alimentação.
 
-Os modelos dos sensores listados correspondem à configuração prevista para o projeto e ainda devem ser confirmados na implementação definitiva.
-
 ## Grandezas monitoradas
 
 | Grandeza | Unidade |
@@ -21,7 +19,7 @@ Os modelos dos sensores listados correspondem à configuração prevista para o 
 | Pressão atmosférica | hPa |
 | Altitude estimada | m |
 
-A altitude pode ser estimada a partir da pressão atmosférica, enquanto a tensão da bateria pode ser obtida por meio de uma entrada analógica com circuito de medição adequado.
+A altitude é estimada a partir da pressão atmosférica, enquanto a medição da tensão da bateria é uma funcionalidade planejada para o futuro e ainda não implementada.
 
 ## Configuração
 
